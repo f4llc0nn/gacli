@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Enable version updates for Go modules
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    # Limit the number of open pull requests to 3
+    open-pull-requests-limit: 3
+    # Assign reviewers to the pull requests
+    reviewers:
+      - "f4llc0nn"
+
+  # Enable version updates for GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    reviewers:
+      - "f4llc0nn"

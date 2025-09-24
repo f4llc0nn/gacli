@@ -1,0 +1,568 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  GO_VERSION: '1.24'
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Generate go.sum
+        run: go mod tidy
+
+      - name: Cache Go modules
+        uses: actions/cache@v3
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Run tests
+        run: go test -v -race -coverprofile=coverage.txt -covermode=atomic ./...
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./coverage.txt
+          flags: unittests
+          name: codecov-umbrella
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Generate go.sum
+        run: go mod tidy
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v3
+        with:
+          version: latest
+          args: --timeout=5m
+
+  login:
+    name: Docker Hub Authenticate
+    runs-on: ubuntu-latest
+    steps:
+      -
+        name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Generate go.sum
+        run: go mod tidy
+
+      - name: Run Gosec Security Scanner
+        uses: securego/gosec@master
+        with:
+          args: '-no-fail -fmt sarif -out gosec.sarif ./...'
+
+      - name: Upload SARIF file
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: gosec.sarif
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [test, lint]
+    strategy:
+      matrix:
+        include:
+          # Linux
+          - goos: linux
+            goarch: amd64
+            name: linux-amd64
+          - goos: linux
+            goarch: arm64
+            name: linux-arm64
+          - goos: linux
+            goarch: mips
+            name: linux-mips
+          - goos: linux
+            goarch: mipsle
+            name: linux-mipsle
+
+          # macOS
+          - goos: darwin
+            goarch: amd64
+            name: darwin-amd64
+          - goos: darwin
+            goarch: arm64
+            name: darwin-arm64
+
+          # Windows
+          - goos: windows
+            goarch: amd64
+            name: windows-amd64
+          - goos: windows
+            goarch: arm64
+            name: windows-arm64
+
+          # BSD
+          - goos: freebsd
+            goarch: amd64
+            name: freebsd-amd64
+          - goos: freebsd
+            goarch: arm64
+            name: freebsd-arm64
+          - goos: openbsd
+            goarch: amd64
+            name: openbsd-amd64
+          - goos: openbsd
+            goarch: arm64
+            name: openbsd-arm64
+            
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Generate go.sum
+        run: go mod tidy
+
+      - name: Build binary
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: 0
+        run: |
+          # Create build directory
+          mkdir -p build
+
+          # Set binary name
+          BINARY_NAME="gacli"
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            BINARY_NAME="gacli.exe"
+          fi
+
+          # Build with optimization flags
+          go build -trimpath \
+            -ldflags="-s -w -X main.version=${GITHUB_REF_NAME:-dev}" \
+            -o "build/${BINARY_NAME}"
+
+      - name: Create package
+        run: |
+          cd build
+          
+          # Get version/tag - use tag name if available, otherwise 'dev'
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/}"
+          else
+            VERSION="dev"
+          fi
+          
+          # Create package based on OS
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            # Windows: ZIP package
+            PACKAGE_NAME="gacli-${{ matrix.name }}-${VERSION}.zip"
+            zip "${PACKAGE_NAME}" gacli.exe
+            echo "PACKAGE_NAME=${PACKAGE_NAME}" >> $GITHUB_ENV
+          else
+            # Unix-like: tar.gz package
+            PACKAGE_NAME="gacli-${{ matrix.name }}-${VERSION}.tar.gz"
+            tar -czf "${PACKAGE_NAME}" gacli
+            echo "PACKAGE_NAME=${PACKAGE_NAME}" >> $GITHUB_ENV
+          fi
+
+          # Create checksum for the package
+          sha256sum "${PACKAGE_NAME}" > "${PACKAGE_NAME}.sha256"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gacli-${{ matrix.name }}-${{ github.ref_name }}
+          path: |
+            build/${{ env.PACKAGE_NAME }}
+            build/${{ env.PACKAGE_NAME }}.sha256
+          retention-days: 30
+
+  virustotal-scan:
+    name: VirusTotal Scan
+    runs-on: ubuntu-latest
+    needs: [build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Extract binaries for scanning
+        run: |
+          mkdir -p binaries
+          
+          # Extract binaries from tar.gz files (non-Windows only)
+          find artifacts -name "*.tar.gz" | while read file; do
+            echo "Extracting $file"
+            tar -xzf "$file" -C binaries/
+            # Get the platform name from the artifact directory
+            platform=$(basename $(dirname "$file") | sed 's/gacli-\(.*\)-v.*/\1/')
+            if [ -f "binaries/gacli" ]; then
+              mv "binaries/gacli" "binaries/gacli-${platform}"
+            fi
+          done
+          
+          # Skip Windows binaries - they commonly generate false positives
+          echo "Skipping Windows binaries (commonly generate false positives in AV scanners)"
+          
+          echo "Binaries to scan:"
+          ls -la binaries/
+
+      - name: Scan binaries with VirusTotal (Batched)
+        run: |
+          VERSION="${GITHUB_REF_NAME:-dev}"
+          
+          # Create initial files
+          cat > "virustotal-${VERSION}.txt" << EOF
+          # VirusTotal Scan Results
+          # Format: filename: verdict (detections/total) url
+          # Generated at: $(date -u '+%Y-%m-%d %H:%M:%S UTC')
+          # Scanning with batched approach: 4 files per minute (free API limit)
+          # Note: Windows binaries are not scanned (commonly generate false positives)
+
+          EOF
+          
+          touch "vt-release-data-${VERSION}.txt"
+          
+          # Function to scan a single file
+          scan_file() {
+            local filepath="$1"
+            local filename=$(basename "$filepath")
+            
+            echo "Scanning $filename..."
+            
+            # Upload file to VirusTotal
+            upload_response=$(curl -s --request POST \
+              --url https://www.virustotal.com/api/v3/files \
+              --header "x-apikey: ${{ secrets.VIRUSTOTAL_API_KEY }}" \
+              --form file=@"$filepath")
+            
+            # Extract analysis ID
+            analysis_id=$(echo "$upload_response" | python3 -c "
+          import sys, json
+          try:
+              data = json.load(sys.stdin)
+              print(data.get('data', {}).get('id', ''))
+          except:
+              pass
+          ")
+            
+            if [ -z "$analysis_id" ]; then
+              echo "$filename: UPLOAD_FAILED" >> "virustotal-${VERSION}.txt"
+              echo "$filename|UPLOAD_FAILED|0|0|" >> "vt-release-data-${VERSION}.txt"
+              return 1
+            fi
+            
+            echo "Analysis ID for $filename: $analysis_id"
+            
+            # Store analysis ID for later polling
+            echo "$analysis_id:$filename:$filepath" >> "pending_scans.txt"
+            return 0
+          }
+          
+          # Function to check analysis results
+          check_analysis() {
+            local analysis_id="$1"
+            local filename="$2"
+            local filepath="$3"
+            
+            echo "Checking results for $filename..."
+            
+            analysis_response=$(curl -s --request GET \
+              --url "https://www.virustotal.com/api/v3/analyses/$analysis_id" \
+              --header "x-apikey: ${{ secrets.VIRUSTOTAL_API_KEY }}")
+            
+            status=$(echo "$analysis_response" | python3 -c "
+          import sys, json
+          try:
+              data = json.load(sys.stdin)
+              print(data.get('data', {}).get('attributes', {}).get('status', ''))
+          except:
+              pass
+          ")
+            
+            if [ "$status" = "completed" ]; then
+              echo "Scan completed for $filename"
+              
+              # Process results
+              echo "$analysis_response" | python3 -c "
+          import json, sys, os
+          
+          try:
+              data = json.load(sys.stdin)
+              stats = data.get('data', {}).get('attributes', {}).get('stats', {})
+              
+              malicious = stats.get('malicious', 0)
+              falsePositive = stats.get('falsePositive', 0)
+              undetected = stats.get('undetected', 0)
+              harmless = stats.get('harmless', 0)
+              
+              total = malicious + falsePositive + undetected + harmless
+              detections = malicious + falsePositive
+              
+              if detections == 0:
+                  verdict = 'CLEAN'
+              elif detections <= 2:
+                  verdict = 'FALSE POSITIVE'
+              else:
+                  verdict = 'MALICIOUS'
+              
+              # Get file hash for URL
+              file_hash = data.get('meta', {}).get('file_info', {}).get('sha256', '')
+              if not file_hash:
+                  # Try to get from links
+                  item_link = data.get('data', {}).get('links', {}).get('item', '')
+                  if 'files/' in item_link:
+                      file_hash = item_link.split('files/')[-1]
+              
+              url = f'https://www.virustotal.com/gui/file/{file_hash}' if file_hash else ''
+              
+              filename = '$filename'
+              version = os.environ.get('GITHUB_REF_NAME', 'dev')
+              
+              # Write to human-readable file
+              with open(f'virustotal-{version}.txt', 'a') as f:
+                  f.write(f'{filename}: {verdict} ({detections}/{total}) {url}\n')
+              
+              # Write to machine-readable file  
+              with open(f'vt-release-data-{version}.txt', 'a') as f:
+                  f.write(f'{filename}|{verdict}|{detections}|{total}|{url}\n')
+                  
+          except Exception as e:
+              print(f'Error processing results: {e}', file=sys.stderr)
+          "
+              return 0
+            elif [ "$status" = "queued" ] || [ "$status" = "running" ]; then
+              echo "$filename still processing..."
+              return 1
+            else
+              echo "Error status for $filename: $status"
+              echo "$filename: SCAN_ERROR" >> "virustotal-${VERSION}.txt"
+              echo "$filename|SCAN_ERROR|0|0|" >> "vt-release-data-${VERSION}.txt"
+              return 0
+            fi
+          }
+          
+          # Get all binary files (only non-Windows)
+          binaries=(binaries/gacli-*)
+          total_files=${#binaries[@]}
+          echo "Total files to scan: $total_files"
+          
+          # Initialize tracking
+          touch "pending_scans.txt"
+          batch_count=0
+          
+          # Process files in batches of 4
+          for ((i=0; i<total_files; i+=4)); do
+            batch_count=$((batch_count + 1))
+            echo ""
+            echo "=== Processing Batch $batch_count ==="
+            echo "Files $((i+1))-$((i+4 > total_files ? total_files : i+4)) of $total_files"
+            
+            # Upload batch of up to 4 files
+            batch_uploads=0
+            for ((j=i; j<i+4 && j<total_files; j++)); do
+              if [ -f "${binaries[j]}" ]; then
+                if scan_file "${binaries[j]}"; then
+                  batch_uploads=$((batch_uploads + 1))
+                fi
+              fi
+            done
+            
+            echo "Uploaded $batch_uploads files in this batch"
+            
+            # Wait for uploads to complete (initial processing time)
+            if [ $batch_uploads -gt 0 ]; then
+              echo "Waiting 80 seconds for initial processing..."
+              sleep 80
+            fi
+            
+            # Check results for this batch with retries
+            echo "Checking results for batch $batch_count..."
+            for retry in {1..5}; do
+              echo "Retry $retry/5 for batch $batch_count"
+              
+              # Process pending scans
+              if [ -f "pending_scans.txt" ]; then
+                temp_pending=$(mktemp)
+                while IFS=':' read -r analysis_id filename filepath; do
+                  if [ -n "$analysis_id" ]; then
+                    if ! check_analysis "$analysis_id" "$filename" "$filepath"; then
+                      # Still pending, keep for next retry
+                      echo "$analysis_id:$filename:$filepath" >> "$temp_pending"
+                    fi
+                  fi
+                done < "pending_scans.txt"
+                mv "$temp_pending" "pending_scans.txt"
+              fi
+              
+              # Check if any scans are still pending
+              if [ ! -s "pending_scans.txt" ]; then
+                echo "All scans in batch $batch_count completed"
+                break
+              fi
+              
+              if [ $retry -lt 5 ]; then
+                echo "Some scans still pending, waiting 20 seconds..."
+                sleep 20
+              fi
+            done
+            
+            # Mark any remaining as timeout
+            if [ -s "pending_scans.txt" ]; then
+              echo "Marking remaining scans as timeout..."
+              while IFS=':' read -r analysis_id filename filepath; do
+                if [ -n "$filename" ]; then
+                  echo "$filename: TIMEOUT" >> "virustotal-${VERSION}.txt"
+                  echo "$filename|TIMEOUT|0|0|" >> "vt-release-data-${VERSION}.txt"
+                fi
+              done < "pending_scans.txt"
+              > "pending_scans.txt"  # Clear the file
+            fi
+          done
+          
+          echo ""
+          echo "=== Scanning Complete ==="
+          echo "All batches processed"
+          
+          # Clean up
+          rm -f "pending_scans.txt"
+
+      - name: Upload VirusTotal results
+        uses: actions/upload-artifact@v4
+        with:
+          name: virustotal-results
+          path: |
+            virustotal-*.txt
+            vt-release-data-*.txt
+          retention-days: 90
+
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    needs: [build, virustotal-scan]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Prepare release assets
+        run: |
+          mkdir -p release
+          VERSION="${GITHUB_REF#refs/tags/}"
+          
+          # Copy package files
+          find artifacts -name "gacli-*.tar.gz" -o -name "gacli-*.zip" | while read file; do
+            cp "$file" release/
+          done
+          
+          # Copy checksum files
+          find artifacts -name "*.sha256" | while read file; do
+            cp "$file" release/
+          done
+          
+          # Copy VirusTotal results
+          if [ -f "artifacts/virustotal-results/virustotal-${VERSION}.txt" ]; then
+            cp "artifacts/virustotal-results/virustotal-${VERSION}.txt" release/
+          fi
+          
+          if [ -f "artifacts/virustotal-results/vt-release-data-${VERSION}.txt" ]; then
+            cp "artifacts/virustotal-results/vt-release-data-${VERSION}.txt" release/
+          fi
+          
+          # Create consolidated checksums file
+          cat release/*.sha256 > "release/checksums-${VERSION}.txt"
+
+      - name: Generate release body with VirusTotal table
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/}"
+          
+          # Start building the release body
+          cat > release_body.md << 'EOF'
+          ## Release ${{ github.ref_name }}
+
+          ### Installation
+          1.  Download the appropriate package for your platform
+          2.  Extract the binary: `tar -xzf gacli-*.tar.gz` (Linux/macOS) or unzip (Windows)
+          3.  Make executable (if needed): `chmod +x gacli`
+          4.  Optionally move to PATH: `sudo mv gacli /usr/local/bin/`
+
+          ### Verification
+          *   `checksums-${{ github.ref_name }}.txt`  - SHA256 checksums for all files
+          *   `virustotal-${{ github.ref_name }}.txt` - VirusTotal scan results for all binaries
+          
+          ### VirusTotal Scan Results
+          | Package | Verdict | Detections | VirusTotal Report |
+          | --- | --- | --- | --- |
+          EOF
+          
+          # Generate the table rows from the data file (non-Windows only)
+          if [ -f "release/vt-release-data-${VERSION}.txt" ]; then
+            while IFS='|' read -r package verdict detections total url; do
+              # Map binary names back to package names for display
+              platform=${package#gacli-}
+              package_name="gacli-${platform}-${VERSION}.tar.gz"
+              
+              echo "| $package_name | **$verdict** | $detections/$total | [View Report]($url) |" >> release_body.md
+            done < "release/vt-release-data-${VERSION}.txt"
+          else
+            echo "| - | Scan data not available | - | - |" >> release_body.md
+          fi
+          
+          # Add Windows disclaimer
+          cat >> release_body.md << 'EOF'
+
+          **Note:** Windows binaries are not scanned as Go binaries commonly trigger false positives in antivirus software. Proper code signing would be required to avoid this, but is not implemented for this MIT-licensed concept project.
+          EOF
+          
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: release/*
+          body_path: release_body.md

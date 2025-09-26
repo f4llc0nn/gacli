@@ -24,7 +24,7 @@ func main() {
 	case "list", "ls":
 		handleList()
 	case "version", "-v", "--version":
-		println("gacli", version)
+		println("gacli", version) //nolint:forbidigo // Legit use.
 	case "help", "-h", "--help":
 		printUsage()
 	default:

@@ -92,7 +92,7 @@ func TestConfigSerialization(t *testing.T) {
 	for name, secret := range config.Secrets {
 		if secret2, exists := config2.Secrets[name]; !exists {
 			t.Errorf("Secret %s not found after deserialization", name)
-		} else if string(secret) != string(secret2) { //nolint:gocritic // suggestion: !bytes.Equal(secret, secret2) -> Avoiding bytes' package.
+		} else if string(secret) != string(secret2) { //nolint:gocritic // Avoiding bytes package.
 			t.Errorf("Secret %s mismatch: expected %s, got %s", name, string(secret), string(secret2))
 		}
 	}

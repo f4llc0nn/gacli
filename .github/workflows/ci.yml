@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
     paths-ignore: [ '**.md', 'LICENSE' ]
   pull_request:
     branches: [ main ]
@@ -26,6 +27,7 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    needs: [login]
     steps:
       - uses: actions/checkout@v5
       - name: Set up Go
@@ -53,6 +55,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    needs: [login]
     steps:
       - uses: actions/checkout@v5
       - name: Set up Go
@@ -70,6 +73,7 @@ jobs:
   security:
     name: Security Scan
     runs-on: ubuntu-latest
+    needs: [login]
     steps:
       - uses: actions/checkout@v5
       - name: Set up Go
@@ -90,7 +94,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [test, lint]
+    needs: [test, lint, security]
     strategy:
       matrix:
         include:
@@ -532,6 +536,7 @@ jobs:
           cat >> release_body.md << 'EOF'
 
           **Note:** Windows binaries are not scanned as Go binaries commonly trigger false positives in antivirus software. Proper code signing would be required to avoid this, but is not implemented for this MIT-licensed concept project.
+          **Note 2:** VirusTotal sometimes flag false positives (e.g. **Trojan:Script/Wacatac.B!ml**). [See more here](https://medium.com/@smith_brendan/trojan-script-wacatac-b-ml-when-microsoft-defender-cries-wolf-usually-6fb25816eee6).
           EOF
       - name: Create Release
         uses: softprops/action-gh-release@v2

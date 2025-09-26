@@ -36,11 +36,15 @@ Download and extract the [latest release](https://github.com/f4llc0nn/gacli/rele
 
 ### Basic Usage
 
+`gacli` provides a simple and intuitive command-line interface for managing your TOTP secrets.
+
 ```shell
-gacli add github JBSWY3DPEHPK3PXP
-gacli github
-gacli list
-gacli remove github
+gacli add github JBSWY3DPEHPK3PXP # Add a New Secret
+gacli github        # Generate and display a TOTP Code
+gacli list          # List All Secrets
+gacli remove github # Remove a Secret
+gacli help          # Get Help (-h or --help also works)
+gacli version       # Display version (-v or --version also works)
 ```
 
 ## Use Cases & Examples
@@ -181,29 +185,17 @@ fi
 
 ## Building from Source
 
-### Prerequisites
+For detailed instructions on how to clone the repository, install dependencies, and build the project, please see the [INSTALL.md](INSTALL.md) file.
 
-- Go 1.24 or later
-- Make
+### Local CI Validation
 
-### Build Commands
+To ensure your changes meet the project's quality standards and will pass the GitHub Actions CI, you can run the full suite of local validation checks:
 
 ```shell
-make           # Local build for current architecture
-make all       # Local build for current architecture + run benchmarks
-make cross     # Build binaries for all architectures
-make cross ARCHS="linux/arm64 windows/amd64" # Selective cross-compile
-make test      # Run tests
-make benchmark # Run performance benchmarks
+make ci-local
 ```
 
-### Build Targets
-
-| Target | Description | Output |
-| --- | --- | --- |
-| `dev` | Development build | ./gacli |
-| `build` | Standard build | build/{os-arch}/gacli |
-| `cross` | Builds for multiple architectures | build/archives (*.tar.gz / *.zip) |
+This command will run tests, linting, and security scans, providing you with the same level of confidence as the automated CI pipeline.
 
 ## Security Considerations
 

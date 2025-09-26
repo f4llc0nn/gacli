@@ -154,8 +154,8 @@ formatters:
     - gofmt
     - gofumpt
     - goimports
-  disable:
-    - gci
+  #disable:
+  #  - gci
   settings:
     goimports:
       local-prefixes:

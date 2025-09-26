@@ -5,7 +5,7 @@ import (
 	"sort"
 )
 
-// Version Control
+// Version Control.
 const version = "v2025.09.25-0028"
 
 func main() {
@@ -28,7 +28,7 @@ func main() {
 	case "help", "-h", "--help":
 		printUsage()
 	default:
-		// Default: generate TOTP for the given name
+		// Default: generate TOTP for the given name.
 		handleGenerate(command)
 	}
 }

@@ -2,19 +2,22 @@ run:
   timeout: 5m
   issues-exit-code: 1
   tests: true
+  modules-download-mode: readonly
 
 output:
   formats: 
     - format: colored-line-number
   print-issued-lines: true
   print-linter-name: true
+  sort-results: true
 
 linters-settings:
   errcheck:
     check-type-assertions: true
     check-blank: true
   
-  shadow: true
+  shadow: 
+    strict: true
   
   gocyclo:
     min-complexity: 16
@@ -40,55 +43,138 @@ linters-settings:
       - performance
       - style
       - experimental
+      - diagnostic
     disabled-checks:
       - wrapperFunc
+  
+  gosec:
+    excludes:
+      - G104 # Audit errors not checked
+    config:
+      G306: "0644" # File permission checks
+  
+  staticcheck:
+    checks: ["all"]
+  
+  stylecheck:
+    checks: ["all"]
 
 linters:
   enable:
-    - bodyclose
-    - depguard
-    - dogsled
-    - dupl
-    - errcheck
-    - gochecknoinits
-    - goconst
-    - gocritic
-    - gocyclo
-    - gofmt
-    - goimports
-    - mnd
-    - goprintffuncname
-    - gosec
-    - gosimple
-    - govet
-    - ineffassign
-    - lll
-    - misspell
-    - nakedret
-    - rowserrcheck
-    - staticcheck
-    - stylecheck
-    - typecheck
-    - unconvert
-    - unparam
-    - unused
-    - whitespace
+    - asciicheck       # Non-ASCII identifiers
+    - bidichk          # Dangerous unicode bidirectional characters  
+    - bodyclose        # HTTP response body closure
+    - containedctx     # Context contained in struct
+    - contextcheck     # Context usage rules
+    - decorder         # Declaration order
+    - depguard         # Import restrictions
+    - dogsled          # Blank identifier assignments
+    - dupl             # Code duplication
+    - durationcheck    # Duration multiplication
+    - errcheck         # Unchecked errors
+    - errchkjson       # JSON error handling
+    - errname          # Error naming
+    - errorlint        # Error wrapping
+    - copyloopvar      # Exported loop variables
+    - forbidigo        # Forbidden identifiers
+    - gochecknoinits   # Init functions
+    - goconst          # Repeated strings as constants
+    - gocritic         # Comprehensive checks
+    - gocyclo          # Cyclomatic complexity
+    - godot            # Comments end with period
+    - gofmt            # Standard formatting
+    - gofumpt          # Stricter formatting
+    - goimports        # Import organization
+    - mnd              # Magic numbers
+    - goprintffuncname # Printf function naming
+    - gosec            # Security issues (matches CI)
+    - gosimple         # Simplification suggestions
+    - govet            # Standard vet checks
+    - grouper          # Import grouping
+    - ineffassign      # Ineffectual assignments
+    - lll              # Line length
+    - loggercheck      # Logger usage
+    - makezero         # Slice creation
+    - misspell         # Spelling
+    - nakedret         # Naked returns
+    - nilerr           # Nil error returns
+    - nilnil           # Nil comparisons
+    - noctx            # HTTP without context
+    - nolintlint       # Nolint directive usage
+    - prealloc         # Slice preallocation
+    - predeclared      # Predeclared identifier shadows
+    - promlinter       # Prometheus metrics
+    - rowserrcheck     # SQL row error check
+    - staticcheck      # Static analysis (SA*)
+    - stylecheck       # Style issues (ST*)
+    - usetesting       # Test environment
+    - testableexamples # Testable examples
+    - thelper          # Test helpers
+    - typecheck        # Type checking
+    - unconvert        # Unnecessary conversions
+    - unparam          # Unused parameters
+    - unused           # Unused code
+    - usestdlibvars    # Standard library variables
+    - wastedassign     # Wasted assignments
+    - whitespace       # Whitespace issues
   
   disable:
-    - prealloc  # too many false positives
+    # These can be noisy for small projects
+    - cyclop            # Cyclomatic complexity (covered by gocyclo)
+    - exhaustive        # Exhaustive switch/type switches
+    - exhaustruct       # Exhaustive struct initialization
+    - forcetypeassert   # Force type assertions
+    - funlen            # Function length
+    - gci               # Import formatting (conflicts with goimports)
+    - gochecknoglobals  # Global variables
+    - gocognit          # Cognitive complexity
+    - godox             # TODO/FIXME comments
+    - goheader          # File headers
+    - gomoddirectives   # Go.mod directives
+    - gomodguard        # Module restrictions
+    - ireturn           # Interface returns
+    - maintidx          # Maintainability index
+    - nestif            # Nested if statements
+    - nlreturn          # New line returns
+    - nosprintfhostport # Sprint host port
+    - paralleltest      # Parallel tests
+    - revive            # Configurable linter (prefer individual linters)
+    - tagliatelle       # Tag naming
+    - testpackage       # Test package naming
+    - varnamelen        # Variable name length
+    - wrapcheck         # Error wrapping
+    - wsl               # Whitespace
 
 issues:
   exclude-rules:
+    # Test files can be more relaxed
     - path: _test\.go
       linters:
-        - gomnd
-        - lll
-        - dupl
+        - mnd           # Magic numbers OK in tests
+        - lll           # Long lines OK in tests
+        - dupl          # Duplication OK in tests
+        - gosec         # Security less critical in tests
+        - errcheck      # Error checking can be relaxed in tests
+        - goconst       # Constants less critical in tests
     
+    # Main file exceptions
     - path: main\.go
       linters:
-        - gochecknoinits
+        - gochecknoinits # Main can have init
+        - forbidigo      # Main might use forbidden funcs
+    
+    # Example files
+    - path: examples/
+      linters:
+        - errcheck
+        - gosec
+    
+    # Exclude some staticcheck checks that might be too strict
+    - linters:
+        - staticcheck
+      text: "SA1019:" # Deprecated function usage
   
+  # Don't use default exclusions - be more explicit
   exclude-use-default: false
   max-issues-per-linter: 0
   max-same-issues: 0

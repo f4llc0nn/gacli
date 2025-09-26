@@ -7,7 +7,7 @@ import (
 	"strconv"
 )
 
-// Minimal printf implementation to reduce binary size
+// Minimal printf implementation to reduce binary size.
 func printf(format string, args ...interface{}) {
 	//nolint:gocritic // preferStringWriter: Writing in binary file on purpose to optimize executable file size a bit
 	if _, err := os.Stdout.Write([]byte(sprintf(format, args...))); err != nil {
@@ -34,7 +34,7 @@ func fprintfTo(w io.Writer, format string, args ...interface{}) {
 	}
 }
 
-// Simple appendf function with reduced complexity
+// Simple appendf function with reduced complexity.
 func appendf(buf []byte, format string, args ...interface{}) []byte {
 	argIndex := 0
 	i := 0
@@ -90,30 +90,30 @@ func appendf(buf []byte, format string, args ...interface{}) []byte {
 	return buf
 }
 
-// Simple print functions
+// Simple print functions.
 //
-//nolint:gocritic // builtinShadowDecl: Created custom functions on purpose to optimize executable file size a bit
+//nolint:gocritic,predeclared //builtinShadowDecl: Created custom functions to optimize executable file size
 func print(args ...interface{}) {
 	for i, arg := range args {
 		if i > 0 {
-			//nolint:gocritic // preferStringWriter: Writing in binary file on purpose to optimize executable file size a bit
+			//nolint:gocritic //builtinShadowDecl: Created custom functions to optimize executable file size
 			if _, err := os.Stdout.Write([]byte(" ")); err != nil {
 				fmt.Fprintf(os.Stderr, "Error in print: %v\n", err)
 			}
 		}
 		switch v := arg.(type) {
 		case string:
-			//nolint:gocritic // preferStringWriter: Writing in binary file on purpose to optimize executable file size a bit
+			//nolint:gocritic //builtinShadowDecl: Created custom functions to optimize executable file size
 			if _, err := os.Stdout.Write([]byte(v)); err != nil {
 				fmt.Fprintf(os.Stderr, "Error in print: %v\n", err)
 			}
 		case int:
-			//nolint:gocritic // preferStringWriter: Writing in binary file on purpose to optimize executable file size a bit
+			//nolint:gocritic //builtinShadowDecl: Created custom functions to optimize executable file size
 			if _, err := os.Stdout.Write([]byte(strconv.Itoa(v))); err != nil {
 				fmt.Fprintf(os.Stderr, "Error in print: %v\n", err)
 			}
 		default:
-			//nolint:gocritic // preferStringWriter: Writing in binary file on purpose to optimize executable file size a bit
+			//nolint:gocritic //builtinShadowDecl: Created custom functions to optimize executable file size
 			if _, err := os.Stdout.Write([]byte("?")); err != nil {
 				fmt.Fprintf(os.Stderr, "Error in print: %v\n", err)
 			}
@@ -121,10 +121,10 @@ func print(args ...interface{}) {
 	}
 }
 
-//nolint:gocritic // builtinShadowDecl: Created custom functions on purpose to optimize executable file size a bit
+//nolint:gocritic,predeclared,forbidigo //Created custom functions to optimize executable file size
 func println(args ...interface{}) {
 	print(args...)
-	//nolint:gocritic // preferStringWriter: Writing in binary file on purpose to optimize executable file size a bit
+	//nolint:gocritic //preferStringWriter: Writing in binary file to optimize executable file size
 	if _, err := os.Stdout.Write([]byte("\n")); err != nil {
 		fmt.Fprintf(os.Stderr, "Error in println: %v\n", err)
 	}

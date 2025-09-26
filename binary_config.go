@@ -8,10 +8,10 @@ import (
 //nolint:mnd // Define the maximum number of secrets
 const maxSecrets int = (4294967295 / 2)
 
-// Define secret size in bytes
+// Define secret size in bytes.
 const secretSize = 4
 
-// serializeConfig converts a Config to binary format
+// serializeConfig converts a Config to binary format.
 func serializeConfig(config *Config) ([]byte, error) {
 	var data []byte
 
@@ -63,7 +63,7 @@ func serializeConfig(config *Config) ([]byte, error) {
 	return data, nil
 }
 
-// deserializeConfig converts binary data back to a Config
+// deserializeConfig converts binary data back to a Config.
 func deserializeConfig(data []byte) (*Config, error) {
 	if len(data) < secretSize {
 		return nil, fmt.Errorf("invalid config data: too short")

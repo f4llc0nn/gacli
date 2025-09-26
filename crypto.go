@@ -10,14 +10,14 @@ import (
 	"os"
 )
 
-// Securely wipe sensitive data from memory
+// Securely wipe sensitive data from memory.
 func wipeBytes(data []byte) {
 	for i := range data {
 		data[i] = 0
 	}
 }
 
-// PBKDF2 implementation using HMAC-SHA256
+// PBKDF2 implementation using HMAC-SHA256.
 func pbkdf2(password, salt []byte, iter, keyLen int) []byte {
 	prf := func(key, data []byte) []byte {
 		h := sha256.New()
@@ -33,8 +33,8 @@ func pbkdf2(password, salt []byte, iter, keyLen int) []byte {
 		_ = copy(opad, key)
 
 		for i := range ipad {
-			ipad[i] ^= 0x36 //nolint:mnd // Always 0x36
-			opad[i] ^= 0x5c //nolint:mnd // Always 0x5c
+			ipad[i] ^= 0x36
+			opad[i] ^= 0x5c
 		}
 
 		h.Write(ipad)
@@ -66,40 +66,40 @@ func pbkdf2(password, salt []byte, iter, keyLen int) []byte {
 	return result[:keyLen]
 }
 
-// Encrypt data using AES-256-GCM
+// Encrypt data using AES-256-GCM.
 func encrypt(data, password []byte) ([]byte, error) {
 	// Generate random salt
 	salt := make([]byte, 16) //nolint:mnd // Always 16 bytes
 	if _, err := rand.Read(salt); err != nil {
-		return nil, fmt.Errorf("failed to generate salt: %v", err)
+		return nil, fmt.Errorf("failed to generate salt: %w", err)
 	}
 
 	//nolint:mnd // Derive key using PBKDF2
 	key := pbkdf2(password, salt, 100000, 32)
 	defer wipeBytes(key)
 
-	// Create AES cipher
+	// Create AES cipher.
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create cipher: %v", err)
+		return nil, fmt.Errorf("failed to create cipher: %w", err)
 	}
 
-	// Create GCM mode
+	// Create GCM mode.
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create GCM: %v", err)
+		return nil, fmt.Errorf("failed to create GCM: %w", err)
 	}
 
-	// Generate random nonce
+	// Generate random nonce.
 	nonce := make([]byte, gcm.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
-		return nil, fmt.Errorf("failed to generate nonce: %v", err)
+		return nil, fmt.Errorf("failed to generate nonce: %w", err)
 	}
 
-	// Encrypt data
+	// Encrypt data.
 	ciphertext := gcm.Seal(nil, nonce, data, nil)
 
-	// Combine salt + nonce + ciphertext
+	// Combine salt + nonce + ciphertext.
 	result := make([]byte, 0, len(salt)+len(nonce)+len(ciphertext))
 	result = append(result, salt...)
 	result = append(result, nonce...)
@@ -108,43 +108,43 @@ func encrypt(data, password []byte) ([]byte, error) {
 	return result, nil
 }
 
-// Decrypt data using AES-256-GCM
+// Decrypt data using AES-256-GCM.
 func decrypt(data, password []byte) ([]byte, error) {
-	if len(data) < 16+12 { //nolint:mnd // salt + nonce minimum
+	if len(data) < 16+12 {
 		return nil, fmt.Errorf("invalid encrypted data")
 	}
 
 	// Extract salt, nonce, and ciphertext
-	salt := data[:16]       //nolint:mnd // salt
-	nonce := data[16:28]    //nolint:mnd // nonce
-	ciphertext := data[28:] //nolint:mnd // ciphertext
+	salt := data[:16]
+	nonce := data[16:28]
+	ciphertext := data[28:]
 
 	//nolint:mnd // Derive key using PBKDF2
 	key := pbkdf2(password, salt, 100000, 32)
 	defer wipeBytes(key)
 
-	// Create AES cipher
+	// Create AES cipher.
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create cipher: %v", err)
+		return nil, fmt.Errorf("failed to create cipher: %w", err)
 	}
 
-	// Create GCM mode
+	// Create GCM mode.
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create GCM: %v", err)
+		return nil, fmt.Errorf("failed to create GCM: %w", err)
 	}
 
-	// Decrypt data
+	// Decrypt data.
 	plaintext, err := gcm.Open(nil, nonce, ciphertext, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decrypt: %v", err)
+		return nil, fmt.Errorf("failed to decrypt: %w", err)
 	}
 
 	return plaintext, nil
 }
 
-// Simple cross-platform password reading
+// Simple cross-platform password reading.
 func getPassword() ([]byte, error) {
 	fmt.Fprint(os.Stderr, "Password: ")
 
@@ -154,7 +154,7 @@ func getPassword() ([]byte, error) {
 	reader := bufio.NewReader(os.Stdin)
 	password, err := reader.ReadString('\n')
 	if err != nil {
-		return nil, fmt.Errorf("failed to read password: %v", err)
+		return nil, fmt.Errorf("failed to read password: %w", err)
 	}
 
 	// Remove trailing newline

@@ -14,10 +14,10 @@ import (
 //nolint:mnd // Define the counterLimit (half of uint64)
 const counterLimit uint64 = (18446744073709551615 / 2)
 
-// TOTP generates a Time-based One-Time Password
-// Implements RFC 6238 with minimal dependencies
+// TOTP generates a Time-based One-Time Password.
+// Implements RFC 6238 with minimal dependencies.
 func generateTOTP(secret string, timestamp int64) (string, error) {
-	// Normalize secret (remove spaces, convert to uppercase)
+	// Normalize secret (remove spaces, convert to uppercase).
 	secret = strings.ToUpper(strings.ReplaceAll(secret, " ", ""))
 
 	//nolint:mnd // Add padding if needed for base32
@@ -25,7 +25,7 @@ func generateTOTP(secret string, timestamp int64) (string, error) {
 		secret += strings.Repeat("=", 8-len(secret)%8)
 	}
 
-	// Decode base32 secret
+	// Decode base32 secret.
 	key, err := base32.StdEncoding.DecodeString(secret)
 	if err != nil {
 		return "", newError("invalid secret: " + err.Error())
@@ -34,7 +34,7 @@ func generateTOTP(secret string, timestamp int64) (string, error) {
 	//nolint:mnd // Calculate time counter (30-second intervals)
 	counter := timestamp / 30
 
-	// Ensure counter is within uint64 range
+	// Ensure counter is within uint64 range.
 	if counter < 0 {
 		return "", newError("counter must be non-negative")
 	}
@@ -45,7 +45,7 @@ func generateTOTP(secret string, timestamp int64) (string, error) {
 	buf := make([]byte, 8) //nolint:mnd // Convert counter to 8-byte big-endian
 	binary.BigEndian.PutUint64(buf, uint64(counter))
 
-	// Calculate HMAC-SHA1
+	// Calculate HMAC-SHA1.
 	h := hmac.New(sha1.New, key)
 	h.Write(buf)
 	hash := h.Sum(nil)
@@ -58,12 +58,12 @@ func generateTOTP(secret string, timestamp int64) (string, error) {
 	return sprintf("%06d", int(otp)), nil
 }
 
-// GenerateCurrentTOTP generates TOTP for current time
+// GenerateCurrentTOTP generates TOTP for current time.
 func generateCurrentTOTP(secret string) (string, error) {
 	return generateTOTP(secret, time.Now().Unix())
 }
 
-// ValidateSecret checks if a secret is valid base32
+// ValidateSecret checks if a secret is valid base32.
 func validateSecret(secret string) error {
 	secret = strings.ToUpper(strings.ReplaceAll(secret, " ", ""))
 	if len(secret) < 16 { //nolint:mnd // const value
@@ -83,7 +83,7 @@ func validateSecret(secret string) error {
 	return nil
 }
 
-// Simple error type to avoid fmt.Errorf
+// Simple error type to avoid fmt.Errorf.
 type simpleError struct {
 	msg string
 }

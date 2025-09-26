@@ -44,7 +44,7 @@ jobs:
       - name: Run tests
         run: go test -v -race -coverprofile=coverage.txt -covermode=atomic ./...
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v5
         with:
           file: ./coverage.txt
           flags: unittests
@@ -534,7 +534,7 @@ jobs:
           **Note:** Windows binaries are not scanned as Go binaries commonly trigger false positives in antivirus software. Proper code signing would be required to avoid this, but is not implemented for this MIT-licensed concept project.
           EOF
       - name: Create Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           files: release/*
           body_path: release_body.md

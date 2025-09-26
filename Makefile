@@ -5,6 +5,8 @@ PROJECT := gacli
 BUILD_DIR := build
 HOST_OS := $(shell go env GOOS)
 HOST_ARCH := $(shell go env GOARCH)
+DETECTED_OS := $(shell uname -s)
+GOPATH_BIN := $(shell go env GOPATH)/bin
 
 ifeq ($(HOST_OS),windows)
   EXE := .exe
@@ -222,8 +224,7 @@ deps:
 	@go mod download
 	@go mod tidy
 	@echo "🔧 Installing development tools..."
-	@go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-	@go install github.com/securego/gosec/v2/cmd/gosec@latest
+	@curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b $(GOPATH_BIN) latest
 	@go install mvdan.cc/gofumpt@latest
 	@go install golang.org/x/tools/cmd/goimports@latest
 	@echo "✅ All dependencies and tools installed"

@@ -1,21 +1,45 @@
 version: 2
 updates:
-  # Enable version updates for Go modules
+  # Go modules - monthly for solo maintenance
   - package-ecosystem: "gomod"
     directory: "/"
     schedule:
       interval: "monthly"
-    # Limit the number of open pull requests to 3
-    open-pull-requests-limit: 3
-    # Assign reviewers to the pull requests
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
     reviewers:
       - "f4llc0nn"
+    labels:
+      - "dependencies"
+      - "go"
+    commit-message:
+      prefix: "deps"
+    cooldown: 7  # Wait 7 days before updating newly released packages
+    # Group updates to reduce PR noise
+    groups:
+      go-updates:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
-  # Enable version updates for GitHub Actions
+  # GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
+      day: "monday"
+      time: "09:00"
+      timezone: "UTC"
     open-pull-requests-limit: 3
     reviewers:
       - "f4llc0nn"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "ci"
+    cooldown: 7  # Same cooldown for Actions

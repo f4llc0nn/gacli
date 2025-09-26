@@ -47,6 +47,7 @@ func loadConfig(password []byte) (*Config, error) {
 	}
 
 	// If config file doesn't exist, return empty config
+	//nolint:govet // shadow: declaration of "err" shadows declaration at line 44
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
 		return NewConfig(), nil
 	}

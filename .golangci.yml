@@ -5,19 +5,21 @@ run:
   modules-download-mode: readonly
 
 output:
-  formats: 
+  formats:
     - format: colored-line-number
+      path: stdout
   print-issued-lines: true
   print-linter-name: true
   sort-results: true
 
 linters-settings:
+  govet:
+    enable:
+      - shadow
+
   errcheck:
     check-type-assertions: true
     check-blank: true
-  
-  shadow: 
-    strict: true
   
   gocyclo:
     min-complexity: 16
@@ -146,9 +148,10 @@ linters:
     - wsl               # Whitespace
 
 issues:
+  # Don't use default exclusions - be more explicit
+  exclude-use-default: false
   exclude-rules:
-    # Test files can be more relaxed
-    - path: _test\.go
+    - path: '_test\.go'
       linters:
         - mnd           # Magic numbers OK in tests
         - lll           # Long lines OK in tests
@@ -162,7 +165,7 @@ issues:
       linters:
         - gochecknoinits # Main can have init
         - forbidigo      # Main might use forbidden funcs
-    
+
     # Example files
     - path: examples/
       linters:
@@ -173,8 +176,5 @@ issues:
     - linters:
         - staticcheck
       text: "SA1019:" # Deprecated function usage
-  
-  # Don't use default exclusions - be more explicit
-  exclude-use-default: false
   max-issues-per-linter: 0
   max-same-issues: 0

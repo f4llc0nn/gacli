@@ -6,7 +6,7 @@ import (
 )
 
 // Version Control.
-const version = "v2025.09.25-0028"
+const version = "v2025.09.26-2152"
 
 func main() {
 	if len(os.Args) < 2 { //nolint:mnd // const value
